@@ -216,6 +216,7 @@ svg.ic{width:1.1em;height:1.1em;vertical-align:-.18em;flex:none}
     <button type="button" class="sidebar-arquivo-link" onclick="go('inicio')"><span data-i="circle-help"></span>Como usar</button>
    </div></details>
   </div>
+ <a class="link-central" href="https://ufpel-smart-agriculture.github.io/central-de-app/" title="Voltar à Central de Aplicativos" style="display:flex;align-items:center;gap:.45rem;padding:.7rem 1.1rem;color:inherit;font-size:.85rem;text-decoration:none;border-top:1px solid rgba(255,255,255,.18)"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg><span>Central de Aplicativos</span></a>
  </aside>
  <div class="sidebar-fundo" onclick="toggleMenu(false)"></div>
  <div class="app-conteudo">
@@ -812,6 +813,7 @@ ${S.cb.pacotes.map((pk,i)=>{const n=no(pk.folha);const r=pacoteRes(pk);const bas
 
 /* ---------------- 15. Sensibilidade ---------------- */
 function ovPara(id,wp){const n=no(id),sib=filhos(n.pai),wcur=wn(n),ov={};sib.forEach(s=>{if(s.id===id)ov[s.id]=wp;else ov[s.id]=wcur<1?wn(s)*(1-wp)/(1-wcur):(1-wp)/(sib.length-1);});return ov;}
+{const notas_=P.avaliacao;P.avaliacao=()=>notas_()+(S.meta.origem==='conceitual'?`<div class="card" id="ao-conceitual"><h2>Projeto Conceitual</h2><p>Esta decisão veio da Seleção da concepção. Com todas as notas dadas, envie o ranking de volta.</p><div class="botoes"><button class="p" onclick="enviarConceitual()">Enviar ao Projeto Conceitual</button></div></div>`:'');}
 P.sensibilidade=()=>{const A=S.acoes;const cand=dfs().map(x=>x.n).filter(n=>n.pai&&filhos(n.pai).length>=2);if(!cand.find(n=>n.id===S.sens.no))S.sens.no=cand[0]?cand[0].id:'';const n=no(S.sens.no);
  if(!n||!A.length)return`<h2>15. Análise de sensibilidade</h2><p class="hint">Necessário ter ações avaliadas e critérios com irmãos.</p>`;
  const w=wn(n),steps=[...Array(21)].map((_,k)=>k/20);const series=A.map((a,k)=>({n:a.nome,c:PAL[k%PAL.length],y:steps.map(s=>V(a.id,'nom',ovPara(n.id,s)))}));
@@ -950,23 +952,34 @@ function trocarIcones(raiz){if(!raiz)return;const w=document.createTreeWalker(ra
 /* ================= Início ================= */
 const NIVEIS_RAPIDOS=[['Ruim',0],['Aceitável',30],['Médio',60],['Bom',90],['Excelente',100]];
 function projetoVazio(){return!S.acoes.length&&nos().length<=1;}
+/* ida e volta com o Projeto Conceitual (mesmo site), pelo armazenamento do navegador */
+function doConceitual(){try{const d=JSON.parse(localStorage.getItem('mcdac_receber')||'null');return d&&Array.isArray(d.alternativas)&&Array.isArray(d.criterios)&&d.alternativas.length>1&&d.criterios.length>1?d:null;}catch(e){return null;}}
+function descartarConceitual(){try{localStorage.removeItem('mcdac_receber');}catch(e){}render();}
+function montarConceitual(){const d=doConceitual();if(!d)return;if(!projetoVazio()&&!confirm('Substituir o projeto atual pelo que veio do Projeto Conceitual? (exporte antes, se quiser guardar)'))return;
+ if(!montarModelo(String(d.nome||'Concepção'),d.alternativas.map(String),d.criterios.map(c=>String(c.nome)),d.criterios.map(c=>+c.peso||0),true))return;try{localStorage.removeItem('mcdac_receber');}catch(e){}
+ aviso('Concepções, critérios e pesos do Projeto Conceitual prontos. Agora dê as notas.');}
+function cartaoConceitual(){const d=doConceitual();return d?`<div class="card" id="do-conceitual"><h2>${ic('folder-open')} Recebido do Projeto Conceitual</h2><p><b>${esc(String(d.nome||''))}</b> — ${d.alternativas.length} concepções e ${d.criterios.length} critérios com pesos.</p><div class="botoes"><button class="p" onclick="montarConceitual()">Montar e dar as notas</button><button onclick="descartarConceitual()">Descartar</button></div></div>`:'';}
+function enviarConceitual(){const n=S.acoes.map(a=>({nome:a.nome.trim(),v:V(a.id)}));if(n.some(x=>x.v==null||!isFinite(x.v)))return aviso('Dê a nota de todas as alternativas em todos os critérios antes de enviar.');
+ try{localStorage.setItem('mcdac_resultado',JSON.stringify({nome:S.meta.nome,quando:Date.now(),notas:n}));aviso('Ranking enviado. No Projeto Conceitual, use "Trazer o ranking" na Seleção da concepção.');}catch(e){aviso('O navegador não deixou enviar o ranking.');}}
 function montagemRapida(){const nome=$('mr_nome').value.trim(),alts=$('mr_alt').value.split('\n').map(s=>s.trim()).filter(Boolean),crs=$('mr_crit').value.split('\n').map(s=>s.trim()).filter(Boolean);
  if(alts.length<2)return aviso('Escreva pelo menos 2 alternativas, uma por linha.');if(crs.length<2)return aviso('Escreva pelo menos 2 critérios, um por linha.');
  if(!projetoVazio()&&!confirm('Substituir o projeto atual por este novo? (exporte antes, se quiser guardar)'))return;
- const s=DEF();s.ui.modo='simples';s.meta.nome=nome||'Minha decisão';s.meta.rotulo=nome||'';
+ montarModelo(nome,alts,crs,null,false);
+ aviso('Pronto! Critérios com pesos iguais e escala padrão de 5 níveis. Agora dê as notas; depois ajuste escalas e pesos.');}
+function montarModelo(nome,alts,crs,pesos,conceitual){const tot=(pesos||[]).reduce((a,b)=>a+Math.max(0,b),0);
+ const s=DEF();if(conceitual)s.meta.origem='conceitual';s.ui.modo='simples';s.meta.nome=nome||'Minha decisão';s.meta.rotulo=nome||'';
  s.acoes=alts.map(a=>({id:uid('c'),nome:a,desc:'',real:true,global:true}));
- crs.forEach(c=>{const id=uid('n'),niv=NIVEIS_RAPIDOS.map(([r],k)=>({id:id+'_'+k,rot:r+(k===1?' (Neutro)':k===3?' (Bom)':''),desc:'',x:''}));
-  s.arvore.nos.push({id,pai:'root',nome:c,tipo:'PVF',w:+(1/crs.length).toFixed(4),def:'',essencial:true,controlavel:true,
+ crs.forEach((c,ic_)=>{const id=uid('n'),niv=NIVEIS_RAPIDOS.map(([r],k)=>({id:id+'_'+k,rot:r+(k===1?' (Neutro)':k===3?' (Bom)':''),desc:'',x:''}));
+  s.arvore.nos.push({id,pai:'root',nome:c,tipo:'PVF',w:+(tot>0?Math.max(0,pesos[ic_])/tot:1/crs.length).toFixed(4),def:'',essencial:true,controlavel:true,
    dsc:{tipo:'quali',classe:'construido',cont:'discreto',unid:'',niveis:niv,bom:niv[3].id,neutro:niv[1].id,props:{},obs:'Escala padrão da montagem rápida: ajuste os níveis ao critério.'},
    vf:{metodo:'direta',orig:Object.fromEntries(niv.map((l,k)=>[l.id,NIVEIS_RAPIDOS[k][1]])),bis:{},mac:{}}});});
- s.arvore.nos[0].nome=nome||'Objetivo global';s.ui.page='avaliacao';S=normalize(s);commit();window.scrollTo(0,0);
- aviso('Pronto! Critérios com pesos iguais e escala padrão de 5 níveis. Agora dê as notas; depois ajuste escalas e pesos.');}
+ s.arvore.nos[0].nome=nome||'Objetivo global';s.ui.page='avaliacao';S=normalize(s);commit();window.scrollTo(0,0);return true;}
 P.inicio=()=>{const pr=proximaEtapa(),g=progresso(),L=listaModo(),vazio=projetoVazio();
  const fluxo=`<ul class="fluxo">${L.map(e=>{const st=estadoEtapa(e.k);return`<li><a href="#" class="fluxo-passo${st?' estado-'+st:''}${pr&&pr.k===e.k?' estado-proximo':''}" onclick="go('${e.k}');return false"><span class="sidebar-num">${st==='feito'?ic('check'):e.n}</span><span><b>${esc(e.t)}</b><span>${esc(e.c)}</span></span></a></li>`;}).join('')}</ul>`;
  const modos=`<div class="modos"><button class="modo-cartao${modoSimples()?' ativo':''}" onclick="setModo('simples')"><b>Simples · 9 passos</b><span>Para qualquer pessoa: alternativas, critérios, escalas, pesos e ranking. Recomendado para começar.</span></button>
  <button class="modo-cartao${!modoSimples()?' ativo':''}" onclick="setModo('completo')"><b>Completo · 17 passos</b><span>Metodologia MCDA-C inteira: atores, EPAs, mapas cognitivos, independência preferencial, custo × benefício e ELECTRE (Roy).</span></button></div>
  <p class="hint" style="margin-top:.5rem">Os dois modos usam o mesmo projeto: dá para trocar a qualquer momento sem perder nada.</p>`;
- if(vazio)return`<div class="page-titulo"><h1>Apoio à Decisão Multicritério</h1><p>Compare alternativas com critérios explícitos e chegue a um ranking justificado, pela metodologia MCDA-C (Ensslin, Montibeller e Noronha, 2001), com o complemento de Roy (1996). Tudo roda no navegador e fica guardado nele.</p></div>
+ if(vazio)return cartaoConceitual()+`<div class="page-titulo"><h1>Apoio à Decisão Multicritério</h1><p>Compare alternativas com critérios explícitos e chegue a um ranking justificado, pela metodologia MCDA-C (Ensslin, Montibeller e Noronha, 2001), com o complemento de Roy (1996). Tudo roda no navegador e fica guardado nele.</p></div>
  <div class="inicio-opcoes">
  <div class="opcao recomendada"><span class="rotulo-limao">mais rápido</span><h3>${ic('zap')} Montagem rápida</h3><p>Escreva as alternativas e os critérios, um por linha. O app monta o modelo com pesos iguais e uma escala de 5 níveis para cada critério; depois você ajusta.</p>
   <label>Nome da decisão<input id="mr_nome" placeholder="Ex.: Compra da colhedora de forragem"></label>
@@ -977,7 +990,7 @@ P.inicio=()=>{const pr=proximaEtapa(),g=progresso(),L=listaModo(),vazio=projetoV
  </div>
  <div class="card" style="margin-top:1rem"><h2>Como você quer trabalhar?</h2>${modos}</div>
  <div class="card"><h2>Os passos</h2>${fluxo}</div>`;
- return`<div class="page-titulo"><h1>${esc(S.meta.nome||'Projeto')}</h1>${S.meta.rotulo?`<p>${esc(S.meta.rotulo)}</p>`:''}</div>
+ return cartaoConceitual()+`<div class="page-titulo"><h1>${esc(S.meta.nome||'Projeto')}</h1>${S.meta.rotulo?`<p>${esc(S.meta.rotulo)}</p>`:''}</div>
  <div class="card"><div class="proximo-passo"><div class="proximo-passo-texto">${pr?`<span class="rotulo-limao">próximo passo</span> <b>${pr.n}. ${esc(pr.t)}</b><br><small>${esc(pr.c)}</small>`:`<span class="rotulo-limao">tudo pronto</span> <b>Todos os passos estão concluídos.</b><br><small>Revise o relatório e exporte o projeto.</small>`}
  <div class="proximo-passo-barra"><i style="width:${g.p}%"></i></div><small>${g.n} de ${g.t} passos concluídos (${g.p}%) · ${S.acoes.length} alternativa(s) · ${folhas().length} critério(s) folha</small></div>
  <button class="p btn-grande" onclick="go('${pr?pr.k:'relatorio'}')">${pr?'Continuar':'Ver relatório'} ${ic('chevron-right')}</button></div></div>
