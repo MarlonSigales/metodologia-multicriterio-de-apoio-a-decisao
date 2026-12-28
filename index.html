@@ -250,7 +250,7 @@ const opt=(list,cur)=>list.map(([v,l])=>`<option value="${esc(v)}"${String(v)===
 const PAL=['#085357','#d9480f','#409580','#862e9c','#c2255c','#d4a017','#2f6fb3','#5c940d','#364fc7','#a61e4d'];
 
 function DEF(){return{
- meta:{nome:'Novo projeto',rotulo:'',descricao:'',facilitador:'',data:new Date().toISOString().slice(0,10)},
+ meta:{nome:'Novo projeto',rotulo:'',descricao:'',facilitador:'',data:new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)},
  atores:[],acoes:[],conjA:{interna:'fixo',externa:'permanente',notas:''},
  problematica:{tipo:'alpha',notas:'',categorias:[],rejeicao:[],usarRejeicao:false},
  epas:[],
@@ -886,7 +886,7 @@ P.relatorio=()=>{const A=S.acoes,rank=A.map(a=>({a,v:V(a.id)})).sort((x,y)=>(y.v
 function exportJSON(){const b=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(S.meta.nome||'projeto').replace(/[^\w\-]+/g,'_')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 function importJSON(inp){const fl=inp.files[0];if(!fl)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(!o.arvore||!o.meta)throw new Error('Arquivo não parece ser um projeto deste app.');S=normalize(o);S.ui.page='inicio';commit();aviso('Projeto aberto: '+S.meta.nome);}catch(e){alert('Erro ao abrir: '+e.message);}inp.value='';};r.readAsText(fl);}
 function novo(){if(!confirm('Iniciar novo projeto? O atual será descartado (exporte antes, se quiser).'))return;const m=S.ui.modo;S=DEF();S.ui.modo=m;commit();}
-function exemplo(){const s=DEF();s.meta={nome:'Compra do carro (Ensslin et al.)',rotulo:'Compra de um carro que promova a satisfação da família',descricao:'Executivo deseja comprar um carro para a família com juros subsidiados pela empresa e precisa justificar a decisão. Exemplo dos capítulos 4–11 do livro (alguns rótulos de níveis adaptados).',facilitador:'Facilitador',data:new Date().toISOString().slice(0,10)};
+function exemplo(){const s=DEF();s.meta={nome:'Compra do carro (Ensslin et al.)',rotulo:'Compra de um carro que promova a satisfação da família',descricao:'Executivo deseja comprar um carro para a família com juros subsidiados pela empresa e precisa justificar a decisão. Exemplo dos capítulos 4–11 do livro (alguns rótulos de níveis adaptados).',facilitador:'Facilitador',data:new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)};
  s.atores=[{id:'at1',nome:'Executivo',tipo:'decisor',poder:9,interesse:9,valores:'Satisfação da família, custo compatível com a renda'},{id:'at2',nome:'Filho (19 anos)',tipo:'interveniente',poder:3,interesse:8,valores:'Status, design, som'},{id:'at3',nome:'Esposa',tipo:'decisor',poder:7,interesse:7,valores:'Conforto e segurança'},{id:'at4',nome:'Facilitador',tipo:'facilitador',poder:2,interesse:4,valores:''}];
  s.acoes=['Lambda','Tau','Gama','Beta Novo','Beta Usado'].map((nm,i)=>({id:'ac'+i,nome:nm,desc:'',real:true,global:true}));
  s.epas=['preço de aquisição','consumo','potência','conforto','estética','moderno','estabilidade'].map((t,i)=>({id:'ep'+i,texto:t,estrategia:'aspectos',autor:'at1',conceito:true}));
